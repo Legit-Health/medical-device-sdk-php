@@ -10,7 +10,9 @@ use LegitHealth\MedicalDevice\Response\Value\{
     FailedMedia,
     ImagingAnalysisInstance,
     ImagingAnalysisInstancePerformanceIndicator,
+    Json,
     MediaValidity,
+    PatientManagement,
     PerformanceIndicator
 };
 use DateTimeImmutable;
@@ -20,6 +22,8 @@ final readonly class DiagnosisSupportResponse
     /**
      * @param Conclusion[] $conclusions
      * @param ImagingAnalysisInstance[] $imagingAnalysis
+     * @param PatientManagement|null $patientManagement the study's `patientManagement`, only present when the API proxies
+     *                                                  a Legit.Health Plus device 0.0.0.0 or later; null otherwise
      */
     public function __construct(
         public string $resourceType,
@@ -29,7 +33,8 @@ final readonly class DiagnosisSupportResponse
         public array $conclusions,
         public array $imagingAnalysis,
         public float $analysisDuration,
-        public DateTimeImmutable $issued
+        public DateTimeImmutable $issued,
+        public ?PatientManagement $patientManagement = null
     ) {}
 
     public static function createFromJson(array $json): self
@@ -63,7 +68,8 @@ final readonly class DiagnosisSupportResponse
                 $conclusions,
                 MediaValidity::fromJson($imagingAnalysisRecord['mediaValidity']),
                 ImagingAnalysisInstancePerformanceIndicator::fromJson($imagingAnalysisRecord['performanceIndicator']),
-                ClinicalIndicator::fromJson($imagingAnalysisRecord['clinicalIndicator'])
+                ClinicalIndicator::fromJson($imagingAnalysisRecord['clinicalIndicator']),
+                self::patientManagementFromJson($imagingAnalysisRecord)
             );
         }
 
@@ -75,8 +81,19 @@ final readonly class DiagnosisSupportResponse
             $finalConclusions,
             $imagingAnalysis,
             $json['analysisDuration'],
-            new DateTimeImmutable($json['issued'])
+            new DateTimeImmutable($json['issued']),
+            self::patientManagementFromJson($json)
         );
+    }
+
+    /**
+     * @param array<string, mixed> $json
+     */
+    private static function patientManagementFromJson(array $json): ?PatientManagement
+    {
+        $patientManagement = Json::optionalObject($json, 'patientManagement');
+
+        return $patientManagement === null ? null : PatientManagement::fromJson($patientManagement);
     }
 
     /**
