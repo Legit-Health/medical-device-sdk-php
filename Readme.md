@@ -68,6 +68,7 @@ $response = $medicalDeviceClient->diagnosisSupport(
 The response object, which is an instance of `DiagnosisSupportResponse`, contains several properties with the information returned by the API about the analyzed images:
 
 - `clinicalIndicators`: an object of the `ClinicalIndicators` class with the probabilities of different suspicions, such as `hasCondition` or `malignancy`.
+- `patientManagement`: a `PatientManagement` object, or `null`. Only a Legit.Health Plus device 0.0.0.0 or later, reached through the legacy API (legit-health-plus-connector), sends it; the Base device does not. It holds `condition`, a `ProbabilityNode` tree (`probability` from 0 to 100 and child `categories`; read a node with `category('neoplasm', 'malignant', 'melanoma')`), and `referral` (`urgencyDays`, `null` when nothing needs referral, and `isRecommended`). Each item of `imagingAnalysis` has its own `patientManagement` too.
 - `performanceIndicators`: contains the sensitivity, specificity, and entropy values.
 - `conclusions`: an array of `Conclusion` objects with the detected pathologies and their probabilities. The total probability is distributed among the detected pathologies.
 - `imagingStudySeries`: an array of `ImagingStudySeriesInstance` objects with information related to each image, such as conclusions, performance indicators, and clinical indicators. It also contains a `media` object that includes the modality of the image and whether it passed our Dermatology Image Quality Assessment (DIQA).
