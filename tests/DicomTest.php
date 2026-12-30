@@ -85,6 +85,28 @@ class DicomTest extends TestCase
         $this->assertSame('ZGljb20=', $sourceImages[0]->data);
     }
 
+    /**
+     * A caller that needs the DICOM objects checks for null; an answer to an image request must never fail for this.
+     */
+    public function testABlockWithoutInstancesIsReadAsNoBlock(): void
+    {
+        $this->assertNull($this->diagnose($this->answerJson([]))->dicom);
+        $this->assertNull($this->diagnose($this->answerJson(['instances' => null, 'warnings' => []]))->dicom);
+    }
+
+    public function testTheOptionalFieldsOfTheBlockCanBeMissing(): void
+    {
+        $instance = $this->instanceJson('structured_report', '1.2');
+        unset($instance['contentType'], $instance['description']);
+
+        $dicom = $this->diagnose($this->answerJson(['instances' => [$instance]]))->dicom;
+
+        $this->assertNotNull($dicom);
+        $this->assertSame([], $dicom->warnings);
+        $this->assertSame('application/dicom', $dicom->instances[0]->contentType);
+        $this->assertNull($dicom->instances[0]->description);
+    }
+
     public function testRejectsAMalformedDicomBlock(): void
     {
         $instance = $this->instanceJson('structured_report', '1.2');

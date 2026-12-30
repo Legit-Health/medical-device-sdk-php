@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace LegitHealth\MedicalDevice\Response\Value;
 
+use LegitHealth\MedicalDevice\Arguments\MedicalDeviceArguments;
+
 /**
  * One DICOM object of the device's answer to a DICOM request.
  */
@@ -38,7 +40,7 @@ final readonly class DicomInstance
             Json::string($json, 'sopInstanceUid'),
             Json::string($json, 'seriesInstanceUid'),
             Json::optionalString($json, 'description'),
-            Json::string($json, 'contentType'),
+            Json::optionalString($json, 'contentType') ?? MedicalDeviceArguments::CONTENT_TYPE_DICOM,
             Json::string($json, 'data')
         );
     }

@@ -89,7 +89,7 @@ final readonly class DiagnosisSupportResponse
             $json['analysisDuration'],
             new DateTimeImmutable($json['issued']),
             self::patientManagementFromJson($json),
-            $dicom === null ? null : Dicom::fromJson($dicom)
+            ($dicom['instances'] ?? null) === null ? null : Dicom::fromJson($dicom)
         );
     }
 
