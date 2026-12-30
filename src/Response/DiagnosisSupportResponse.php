@@ -6,6 +6,7 @@ use LegitHealth\MedicalDevice\Common\Code;
 use LegitHealth\MedicalDevice\Response\Value\{
     ClinicalIndicator,
     Conclusion,
+    Dicom,
     Explainability,
     FailedMedia,
     ImagingAnalysisInstance,
@@ -24,6 +25,8 @@ final readonly class DiagnosisSupportResponse
      * @param ImagingAnalysisInstance[] $imagingAnalysis
      * @param PatientManagement|null $patientManagement the study's `patientManagement`, only present when the API proxies
      *                                                  a Legit.Health Plus device 0.0.0.0 or later; null otherwise
+     * @param Dicom|null $dicom the DICOM objects the device returns, only for a request that carried DICOM files; null
+     *                          otherwise
      */
     public function __construct(
         public string $resourceType,
@@ -34,7 +37,8 @@ final readonly class DiagnosisSupportResponse
         public array $imagingAnalysis,
         public float $analysisDuration,
         public DateTimeImmutable $issued,
-        public ?PatientManagement $patientManagement = null
+        public ?PatientManagement $patientManagement = null,
+        public ?Dicom $dicom = null
     ) {}
 
     public static function createFromJson(array $json): self
@@ -73,6 +77,8 @@ final readonly class DiagnosisSupportResponse
             );
         }
 
+        $dicom = Json::optionalObject($json, 'dicom');
+
         return new self(
             $json['resourceType'],
             $json['status'],
@@ -82,7 +88,8 @@ final readonly class DiagnosisSupportResponse
             $imagingAnalysis,
             $json['analysisDuration'],
             new DateTimeImmutable($json['issued']),
-            self::patientManagementFromJson($json)
+            self::patientManagementFromJson($json),
+            $dicom === null ? null : Dicom::fromJson($dicom)
         );
     }
 
