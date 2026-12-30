@@ -69,6 +69,7 @@ The response object, which is an instance of `DiagnosisSupportResponse`, contain
 
 - `clinicalIndicators`: an object of the `ClinicalIndicators` class with the probabilities of different suspicions, such as `hasCondition` or `malignancy`.
 - `patientManagement`: a `PatientManagement` object, or `null`. Only a Legit.Health Plus device 0.0.0.0 or later, reached through the legacy API (legit-health-plus-connector), sends it; the Base device does not. It holds `condition`, a `ProbabilityNode` tree (`probability` from 0 to 100 and child `categories`; read a node with `category('neoplasm', 'malignant', 'melanoma')`), and `referral` (`urgencyDays`, `null` when nothing needs referral, and `isRecommended`). Each item of `imagingAnalysis` has its own `patientManagement` too.
+- `dicom`: a `Dicom` object, or `null`. See [DICOM](#dicom).
 - `performanceIndicators`: contains the sensitivity, specificity, and entropy values.
 - `conclusions`: an array of `Conclusion` objects with the detected pathologies and their probabilities. The total probability is distributed among the detected pathologies.
 - `imagingStudySeries`: an array of `ImagingStudySeriesInstance` objects with information related to each image, such as conclusions, performance indicators, and clinical indicators. It also contains a `media` object that includes the modality of the image and whether it passed our Dermatology Image Quality Assessment (DIQA).
@@ -87,6 +88,34 @@ $response = $medicalDeviceClient->imageValidation(
 $isValid = $response->imagingAnalysis[0]->mediaValidity->isValid;
 $failedMedias = $response->getIndexOfFailedMedias();
 ```
+
+## DICOM
+
+`diagnosisSupport` and `imageValidation` also take DICOM Part 10 files. Pass the content type as the second argument. It applies to every file of the request, because one request is either all DICOM or all JPG/PNG. Without it, the request is the same as before.
+
+```php
+$response = $medicalDeviceClient->diagnosisSupport(
+    new DiagnosisSupportArguments(
+        medias: [base64_encode($dicomFile)],
+        contentType: MedicalDeviceArguments::CONTENT_TYPE_DICOM
+    ),
+    $bearerToken
+);
+foreach ($response->dicom->instances as $instance) {
+    // structured_report, source_image or result_image
+    file_put_contents($instance->kind . '.dcm', base64_decode($instance->data));
+}
+$response->dicom->sources[0]->sopInstanceUid; // the files of the request, in its order, as in imagingAnalysis
+$response->dicom->warnings; // for example ['DICOM_BURNED_IN_ANNOTATION'] or ['DICOM_ATTRIBUTE_OMITTED']
+```
+
+The SDK does not return the DICOM objects of `imageValidation`, and it does not send DICOM files in severity requests.
+
+When the device refuses a DICOM file, `RequestException::getDicomErrorCode()` returns its code, for example `DICOM_UNSUPPORTED_TRANSFER_SYNTAX` or `DICOM_DUPLICATE_INSTANCE`. It is `null` for any other failure.
+
+The files and the returned objects carry patient data. Do not log them, and do not log the content of a failed DICOM request.
+
+This follows the agreed contract of the device. A device version without DICOM refuses the request.
 
 ## Severity Assessment Requests
 

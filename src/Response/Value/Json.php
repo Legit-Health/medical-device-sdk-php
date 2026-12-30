@@ -7,7 +7,7 @@ namespace LegitHealth\MedicalDevice\Response\Value;
 use UnexpectedValueException;
 
 /**
- * @internal typed access to decoded JSON, used to read `patientManagement`
+ * @internal typed access to decoded JSON, used to read `patientManagement` and `dicom`
  */
 final class Json
 {
@@ -30,6 +30,27 @@ final class Json
     public static function optionalFloat(array $json, string $key): ?float
     {
         return ($json[$key] ?? null) === null ? null : self::float($json, $key);
+    }
+
+    /**
+     * @param array<mixed> $json
+     */
+    public static function string(array $json, string $key): string
+    {
+        $value = $json[$key] ?? null;
+        if (!\is_string($value)) {
+            throw self::unexpected($key, 'a string');
+        }
+
+        return $value;
+    }
+
+    /**
+     * @param array<mixed> $json
+     */
+    public static function optionalString(array $json, string $key): ?string
+    {
+        return ($json[$key] ?? null) === null ? null : self::string($json, $key);
     }
 
     /**
