@@ -12,10 +12,13 @@ final readonly class Dicom
     /**
      * @param DicomInstance[] $instances
      * @param string[] $warnings codes such as `DICOM_BURNED_IN_ANNOTATION`
+     * @param DicomSource[] $sources the files of the request, in its order: `sources[i]` is the file of
+     *                               `imagingAnalysis[i]`. Empty if the device does not send them.
      */
     public function __construct(
         public array $instances,
-        public array $warnings
+        public array $warnings,
+        public array $sources = []
     ) {}
 
     /**
@@ -39,7 +42,15 @@ final readonly class Dicom
             $warnings[] = $warning;
         }
 
-        return new self($instances, $warnings);
+        $sources = [];
+        foreach (Json::optionalObject($json, 'sources') ?? [] as $source) {
+            if (!\is_array($source)) {
+                throw Json::unexpected('sources', 'a list of objects');
+            }
+            $sources[] = DicomSource::fromJson($source);
+        }
+
+        return new self($instances, $warnings, $sources);
     }
 
     /**

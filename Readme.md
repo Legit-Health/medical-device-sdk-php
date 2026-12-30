@@ -105,10 +105,13 @@ foreach ($response->dicom->instances as $instance) {
     // structured_report, source_image or result_image
     file_put_contents($instance->kind . '.dcm', base64_decode($instance->data));
 }
-$response->dicom->warnings; // for example ['DICOM_BURNED_IN_ANNOTATION']
+$response->dicom->sources[0]->sopInstanceUid; // the files of the request, in its order, as in imagingAnalysis
+$response->dicom->warnings; // for example ['DICOM_BURNED_IN_ANNOTATION'] or ['DICOM_ATTRIBUTE_OMITTED']
 ```
 
-When the device refuses a DICOM file, `RequestException::getDicomErrorCode()` returns its code, for example `DICOM_UNSUPPORTED_TRANSFER_SYNTAX` or `DICOM_MIXED_PATIENT_OR_STUDY`. It is `null` for any other failure.
+The SDK does not return the DICOM objects of `imageValidation`, and it does not send DICOM files in severity requests.
+
+When the device refuses a DICOM file, `RequestException::getDicomErrorCode()` returns its code, for example `DICOM_UNSUPPORTED_TRANSFER_SYNTAX` or `DICOM_DUPLICATE_INSTANCE`. It is `null` for any other failure.
 
 The files and the returned objects carry patient data. Do not log them, and do not log the content of a failed DICOM request.
 

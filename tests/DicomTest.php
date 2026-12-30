@@ -5,7 +5,7 @@ namespace LegitHealth\MedicalDevice\Tests;
 use LegitHealth\MedicalDevice\Arguments\{DiagnosisSupportArguments, ImageValidationArguments, MedicalDeviceArguments};
 use LegitHealth\MedicalDevice\Common\BearerToken;
 use LegitHealth\MedicalDevice\{MedicalDeviceClient, RequestException};
-use LegitHealth\MedicalDevice\Response\Value\DicomInstance;
+use LegitHealth\MedicalDevice\Response\Value\{DicomInstance, DicomSource};
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -13,7 +13,7 @@ use Symfony\Component\HttpClient\Response\{JsonMockResponse, MockResponse};
 use UnexpectedValueException;
 
 /**
- * DICOM in and DICOM out, against the agreed device contract: the device did not support DICOM when this was written.
+ * DICOM in and DICOM out, with doubled answers in the shape the Base device gives (checked against its gateway on 2026-12-30).
  */
 class DicomTest extends TestCase
 {
@@ -86,6 +86,47 @@ class DicomTest extends TestCase
     }
 
     /**
+     * The order matters: `sources[i]` is the file of `payload[i]` and of `imagingAnalysis[i]`.
+     */
+    public function testReadsTheSourcesInTheOrderOfTheRequest(): void
+    {
+        $dicom = $this->diagnose($this->answerJson([
+            'sources' => [
+                ['imageIdentifier' => null, 'sopInstanceUid' => '2.25.20'],
+                ['imageIdentifier' => 'image-2', 'sopInstanceUid' => '2.25.10', 'aLaterKey' => ['x']],
+                ['sopInstanceUid' => '2.25.30'],
+            ],
+            'instances' => [['aLaterKey' => 1] + $this->instanceJson('structured_report', '1.2')],
+            'warnings' => ['DICOM_ATTRIBUTE_OMITTED'],
+            'aLaterKey' => ['anything'],
+        ]))->dicom;
+
+        $this->assertNotNull($dicom);
+        $this->assertSame(['2.25.20', '2.25.10', '2.25.30'], array_map(
+            fn(DicomSource $source) => $source->sopInstanceUid,
+            $dicom->sources
+        ));
+        $this->assertNull($dicom->sources[0]->imageIdentifier);
+        $this->assertSame('image-2', $dicom->sources[1]->imageIdentifier);
+        $this->assertNull($dicom->sources[2]->imageIdentifier);
+        $this->assertSame(['DICOM_ATTRIBUTE_OMITTED'], $dicom->warnings);
+    }
+
+    public function testABlockWithoutSourcesHasAnEmptyList(): void
+    {
+        $instances = [$this->instanceJson('structured_report', '1.2')];
+
+        $this->assertSame([], $this->diagnose($this->answerJson(['instances' => $instances]))->dicom?->sources);
+        $this->assertSame([], $this->diagnose($this->answerJson(['sources' => null, 'instances' => $instances]))->dicom?->sources);
+    }
+
+    public function testRejectsASourceWithoutItsUid(): void
+    {
+        $this->expectException(UnexpectedValueException::class);
+        $this->diagnose($this->answerJson(['sources' => [['imageIdentifier' => null]], 'instances' => []]));
+    }
+
+    /**
      * A caller that needs the DICOM objects checks for null; an answer to an image request must never fail for this.
      */
     public function testABlockWithoutInstancesIsReadAsNoBlock(): void
@@ -125,6 +166,10 @@ class DicomTest extends TestCase
 
         yield 'an unsupported file' => [422, $envelope('DICOM_UNSUPPORTED_TRANSFER_SYNTAX'), 'DICOM_UNSUPPORTED_TRANSFER_SYNTAX'];
         yield 'too large' => [413, $envelope('DICOM_TOO_LARGE'), 'DICOM_TOO_LARGE'];
+        yield 'the same file twice' => [422, $envelope('DICOM_DUPLICATE_INSTANCE'), 'DICOM_DUPLICATE_INSTANCE'];
+        yield 'only the type is read' => [422, ['detail' => [['type' => 'DICOM_INVALID_VALUE', 'loc' => 'x', 'msg' => null, 'later' => 1]]], 'DICOM_INVALID_VALUE'];
+        yield 'neither loc nor msg' => [413, ['detail' => [['type' => 'DICOM_TOO_LARGE']]], 'DICOM_TOO_LARGE'];
+        yield 'a device that could not build the objects' => [500, ['detail' => 'The results could not be converted to DICOM.'], null];
         yield 'a device without DICOM' => [422, $envelope('DICOM_NOT_SUPPORTED'), 'DICOM_NOT_SUPPORTED'];
         yield 'a validation error of the request' => [422, $envelope('missing'), null];
         yield 'a type that only starts like a code' => [422, $envelope("DICOM_X\nPatient Name"), null];
