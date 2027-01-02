@@ -11,19 +11,24 @@ final readonly class Dicom
 {
     /**
      * @param DicomInstance[] $instances
-     * @param string[] $warnings codes: `DICOM_FILING_ATTRIBUTE_OMITTED`, `DICOM_ATTRIBUTE_OMITTED`, and
+     * @param string[] $warnings codes: `DICOM_FILING_ATTRIBUTE_OMITTED`, `DICOM_ATTRIBUTE_OMITTED`,
+     *                           `DICOM_PATIENT_IDENTITY_EMPTY`, `DICOM_COLOUR_PROFILE_DROPPED`, and
      *                           `DICOM_BURNED_IN_ANNOTATION` only on a device set to warn about it instead of refusing it
      * @param DicomSource[] $sources the files of the request, in its order: `sources[i]` is the file of
      *                               `imagingAnalysis[i]`. Empty if the device does not send them.
      * @param string[] $omittedAttributes the DICOM keywords, such as `AccessionNumber`, of the attributes that the two
      *                                    `..._OMITTED` warnings are about, never their values. Empty if the device does
      *                                    not send them.
+     * @param string[] $emptyAttributes which of `PatientID` and `PatientName` are absent or empty in a file of the
+     *                                  request, the attributes that `DICOM_PATIENT_IDENTITY_EMPTY` is about. Empty if
+     *                                  the device does not send them.
      */
     public function __construct(
         public array $instances,
         public array $warnings,
         public array $sources = [],
-        public array $omittedAttributes = []
+        public array $omittedAttributes = [],
+        public array $emptyAttributes = []
     ) {}
 
     /**
@@ -47,7 +52,13 @@ final readonly class Dicom
             $sources[] = DicomSource::fromJson($source);
         }
 
-        return new self($instances, self::strings($json, 'warnings'), $sources, self::strings($json, 'omittedAttributes'));
+        return new self(
+            $instances,
+            self::strings($json, 'warnings'),
+            $sources,
+            self::strings($json, 'omittedAttributes'),
+            self::strings($json, 'emptyAttributes')
+        );
     }
 
     /**

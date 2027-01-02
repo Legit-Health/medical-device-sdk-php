@@ -59,7 +59,7 @@ class DicomTest extends TestCase
     public function testReadsTheDicomBlock(): void
     {
         $instances = [
-            $this->instanceJson('structured_report', '1.2.840.10008.5.1.4.1.1.88.34'),
+            $this->instanceJson('structured_report', '1.2.840.10008.5.1.4.1.1.88.33'),
             $this->instanceJson('source_image', '1.2.840.10008.5.1.4.1.1.77.1.7'),
             ['description' => null] + $this->instanceJson('result_image', '1.2.840.10008.5.1.4.1.1.7'),
             $this->instanceJson('a_later_kind', '1.2.3'),
@@ -141,6 +141,28 @@ class DicomTest extends TestCase
     {
         $this->expectException(UnexpectedValueException::class);
         $this->diagnose($this->answerJson(['instances' => [], 'omittedAttributes' => [['AccessionNumber' => 'value']]]));
+    }
+
+    /**
+     * Only the DICOM keywords of the attributes. An older device does not send the list.
+     */
+    public function testReadsTheEmptyAttributes(): void
+    {
+        $block = ['instances' => [$this->instanceJson('structured_report', '1.2')], 'warnings' => ['DICOM_PATIENT_IDENTITY_EMPTY', 'DICOM_COLOUR_PROFILE_DROPPED']];
+
+        $dicom = $this->diagnose($this->answerJson($block + ['omittedAttributes' => [], 'emptyAttributes' => ['PatientID', 'PatientName']]))->dicom;
+
+        $this->assertSame(['DICOM_PATIENT_IDENTITY_EMPTY', 'DICOM_COLOUR_PROFILE_DROPPED'], $dicom?->warnings);
+        $this->assertSame(['PatientID', 'PatientName'], $dicom->emptyAttributes);
+        $this->assertSame([], $dicom->omittedAttributes);
+        $this->assertSame([], $this->diagnose($this->answerJson($block))->dicom?->emptyAttributes);
+        $this->assertSame([], $this->diagnose($this->answerJson($block + ['emptyAttributes' => null]))->dicom?->emptyAttributes);
+    }
+
+    public function testRejectsAnEmptyAttributeThatIsNotAText(): void
+    {
+        $this->expectException(UnexpectedValueException::class);
+        $this->diagnose($this->answerJson(['instances' => [], 'emptyAttributes' => [['PatientID' => 'value']]]));
     }
 
     public function testRejectsASourceWithoutItsUid(): void

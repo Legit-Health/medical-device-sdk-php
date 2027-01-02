@@ -108,11 +108,12 @@ foreach ($response->dicom->instances as $instance) {
 $response->dicom->sources[0]->sopInstanceUid; // the files of the request, in its order, as in imagingAnalysis
 $response->dicom->warnings; // for example ['DICOM_FILING_ATTRIBUTE_OMITTED']
 $response->dicom->omittedAttributes; // the attributes of those warnings, for example ['AccessionNumber'], never their values
+$response->dicom->emptyAttributes; // the attributes of DICOM_PATIENT_IDENTITY_EMPTY: 'PatientID', 'PatientName' or both
 ```
 
 The SDK does not return the DICOM objects of `imageValidation`, and it does not send DICOM files in severity requests.
 
-`warnings` can hold `DICOM_FILING_ATTRIBUTE_OMITTED` (an attribute that archives use to file a study, such as the accession number, breaks the standard and is empty in the results), `DICOM_ATTRIBUTE_OMITTED` (the same for a secondary attribute) and `DICOM_BURNED_IN_ANNOTATION`. The last one is an error by default: the device refuses a file that declares text in its pixels, unless it is set to only warn.
+`warnings` can hold `DICOM_FILING_ATTRIBUTE_OMITTED` (an attribute that archives use to file a study, such as the accession number, breaks the standard and is empty in the results), `DICOM_ATTRIBUTE_OMITTED` (the same for a secondary attribute), `DICOM_PATIENT_IDENTITY_EMPTY` (the ID or the name of the patient is absent or empty in a file, and so in the results: a person has to check whose they are), `DICOM_COLOUR_PROFILE_DROPPED` (the JPEG inside a file has a colour profile that is not valid or not for RGB, so it was analysed without it) and `DICOM_BURNED_IN_ANNOTATION`. The last one is an error by default: the device refuses a file that declares text in its pixels, unless it is set to only warn.
 
 When a DICOM request fails, `RequestException` says why:
 
