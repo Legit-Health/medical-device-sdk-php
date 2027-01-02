@@ -12,9 +12,12 @@ use LegitHealth\MedicalDevice\Arguments\{
     SeverityAssessmentManualArguments
 };
 use LegitHealth\MedicalDevice\Response\{AccessToken, DiagnosisSupportResponse, ImageValidationResponse, SeverityAssessmentResponse};
+use DateTimeImmutable;
+use DateTimeZone;
 use Throwable;
 use Symfony\Component\HttpClient\HttpClient;
-use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Symfony\Contracts\HttpClient\Exception\{DecodingExceptionInterface, TransportExceptionInterface};
+use Symfony\Contracts\HttpClient\{HttpClientInterface, ResponseInterface};
 
 final class MedicalDeviceClient
 {
@@ -71,11 +74,7 @@ final class MedicalDeviceClient
 
             $statusCode = $response->getStatusCode();
             if ($statusCode !== 200) {
-                throw new RequestException(
-                    sprintf('Request failed with status code %d for path %s', $statusCode, self::DEVICE_INFORMATION),
-                    statusCode: $statusCode,
-                    content: $response->toArray(false)
-                );
+                throw $this->requestFailed($response, $statusCode, self::DEVICE_INFORMATION);
             }
             return $response->toArray();
         } catch (Throwable $exception) {
@@ -141,11 +140,7 @@ final class MedicalDeviceClient
 
             $statusCode = $response->getStatusCode();
             if ($statusCode !== 200) {
-                throw new RequestException(
-                    sprintf('Request failed with status code %d for path %s', $statusCode, $path),
-                    statusCode: $statusCode,
-                    content: $response->toArray(false)
-                );
+                throw $this->requestFailed($response, $statusCode, $path);
             }
             return $response->toArray();
         } catch (Throwable $exception) {
@@ -156,5 +151,42 @@ final class MedicalDeviceClient
                 sprintf('An error occurred while sending the request: %s', $exception->getMessage())
             );
         }
+    }
+
+    /**
+     * The status is known before the body is read, so a body that is not JSON (a proxy in front of the device answers
+     * in HTML) or that breaks halfway does not hide it. Nothing of such a body is kept.
+     */
+    private function requestFailed(ResponseInterface $response, int $statusCode, string $path): RequestException
+    {
+        try {
+            $content = $response->toArray(false);
+        } catch (DecodingExceptionInterface | TransportExceptionInterface) {
+            $content = null;
+        }
+        return new RequestException(
+            sprintf('Request failed with status code %d for path %s', $statusCode, $path),
+            statusCode: $statusCode,
+            content: $content,
+            retryAfter: $this->retryAfter($response)
+        );
+    }
+
+    /**
+     * `Retry-After` is a number of seconds or a date (RFC 9110, 10.2.3). Any other value is ignored.
+     */
+    private function retryAfter(ResponseInterface $response): ?int
+    {
+        try {
+            $value = trim($response->getHeaders(false)['retry-after'][0] ?? '');
+        } catch (TransportExceptionInterface) {
+            return null;
+        }
+        if (preg_match('/^\d{1,9}$/D', $value) === 1) {
+            return (int) $value;
+        }
+        // The format has `GMT` as plain text, so without a time zone the date would be read in the one of this server.
+        $date = DateTimeImmutable::createFromFormat(DATE_RFC7231, $value, new DateTimeZone('UTC'));
+        return $date === false ? null : max(0, $date->getTimestamp() - time());
     }
 }

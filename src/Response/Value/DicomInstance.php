@@ -12,6 +12,8 @@ use LegitHealth\MedicalDevice\Arguments\MedicalDeviceArguments;
 final readonly class DicomInstance
 {
     public const string KIND_STRUCTURED_REPORT = 'structured_report';
+    /** The report for the clinician, as a PDF inside a DICOM object. The device makes it by default. */
+    public const string KIND_PDF_REPORT = 'pdf_report';
     public const string KIND_SOURCE_IMAGE = 'source_image';
     public const string KIND_RESULT_IMAGE = 'result_image';
 

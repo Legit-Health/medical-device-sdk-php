@@ -102,16 +102,25 @@ $response = $medicalDeviceClient->diagnosisSupport(
     $bearerToken
 );
 foreach ($response->dicom->instances as $instance) {
-    // structured_report, source_image or result_image
+    // structured_report, pdf_report, source_image or result_image
     file_put_contents($instance->kind . '.dcm', base64_decode($instance->data));
 }
 $response->dicom->sources[0]->sopInstanceUid; // the files of the request, in its order, as in imagingAnalysis
-$response->dicom->warnings; // for example ['DICOM_BURNED_IN_ANNOTATION'] or ['DICOM_ATTRIBUTE_OMITTED']
+$response->dicom->warnings; // for example ['DICOM_FILING_ATTRIBUTE_OMITTED']
+$response->dicom->omittedAttributes; // the attributes of those warnings, for example ['AccessionNumber'], never their values
 ```
 
 The SDK does not return the DICOM objects of `imageValidation`, and it does not send DICOM files in severity requests.
 
-When the device refuses a DICOM file, `RequestException::getDicomErrorCode()` returns its code, for example `DICOM_UNSUPPORTED_TRANSFER_SYNTAX` or `DICOM_DUPLICATE_INSTANCE`. It is `null` for any other failure.
+`warnings` can hold `DICOM_FILING_ATTRIBUTE_OMITTED` (an attribute that archives use to file a study, such as the accession number, breaks the standard and is empty in the results), `DICOM_ATTRIBUTE_OMITTED` (the same for a secondary attribute) and `DICOM_BURNED_IN_ANNOTATION`. The last one is an error by default: the device refuses a file that declares text in its pixels, unless it is set to only warn.
+
+When a DICOM request fails, `RequestException` says why:
+
+- `isDicomRefusal()`: the device refused the files (HTTP 422, or 413 for the size). The same request fails again.
+- `isDicomBusy()`: the device has no free slot for DICOM files (HTTP 503 with `DICOM_BUSY`). Send the same request again after `retryAfter` seconds.
+- `getDicomErrorCode()`: the device's code in both cases, for example `DICOM_UNSUPPORTED_TRANSFER_SYNTAX`, `DICOM_BURNED_IN_ANNOTATION` or `DICOM_BUSY`. It is `null` for any other failure.
+
+For every request, DICOM or not, `statusCode` is the HTTP status also when the answer is not JSON, such as the page of a proxy; `content` is then `null`. `retryAfter` is the `Retry-After` header in seconds, or `null`.
 
 The files and the returned objects carry patient data. Do not log them, and do not log the content of a failed DICOM request.
 
